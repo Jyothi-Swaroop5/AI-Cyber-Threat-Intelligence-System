@@ -813,7 +813,7 @@ API messages:
 
 IMPORTANT NOTES
 - IP geolocation is approximate, not a person's exact location.
-- Autoencoder and PPO agents use synthetic demonstration training data.
+- Isolation Forest and PPO agents use synthetic demonstration training data.
 - The three PPO agents are independently trained.
 - The final coordinator uses predefined thresholds.
 - Isolation is simulated; this project does not block IP addresses.
