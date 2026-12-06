@@ -10,11 +10,13 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import tensorflow as tf
+print("DEBUG: TensorFlow imported")
 import plotly.graph_objects as go
 import gymnasium as gym
 
 from gymnasium import spaces
 from stable_baselines3 import PPO
+print("DEBUG: Stable Baselines imported")
 from tensorflow.keras import Model
 from tensorflow.keras.layers import Input, Dense
 
@@ -354,7 +356,7 @@ def load_autoencoder():
 
  
 autoencoder, anomaly_threshold = load_autoencoder()
-
+print("DEBUG: Autoencoder loaded")
 def calculate_anomaly_score(features):
     """Return normalized reconstruction error between 0 and 1."""
     features = np.asarray(features, dtype=np.float32).reshape(1, -1)
@@ -552,6 +554,7 @@ def load_agents():
     return agent1, agent2, agent3
 
 agent1, agent2, agent3 = load_agents()
+print("DEBUG: PPO agents loaded")
 
 def multi_agent_decision(features, threat_score):
     action1, _ = agent1.predict(
