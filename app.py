@@ -9,16 +9,13 @@ import requests
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import tensorflow as tf
-print("DEBUG: TensorFlow imported")
+
 import plotly.graph_objects as go
 import gymnasium as gym
-
+from sklearn.ensemble import IsolationForest
 from gymnasium import spaces
 from stable_baselines3 import PPO
 print("DEBUG: Stable Baselines imported")
-from tensorflow.keras import Model
-from tensorflow.keras.layers import Input, Dense
 
 st.set_page_config(
     page_title="AI Cyber Threat Intelligence System",
@@ -29,7 +26,6 @@ st.set_page_config(
 
 warnings.filterwarnings("ignore")
 np.random.seed(42)
-tf.random.set_seed(42)
 
 print("Libraries imported successfully.")
 
@@ -298,71 +294,51 @@ def process_ip(ip):
 
     return None
 
+  # 8. Isolation Forest anomaly detector
 
-# 8. Autoencoder anomaly detector
 @st.cache_resource(show_spinner="Training anomaly detection model...")
-def load_autoencoder():
-    # 8. Autoencoder anomaly detector
-    # IMPORTANT: synthetic benign training data is used for this prototype.
+def load_anomaly_detector():
+
     benign_data = np.clip(
         np.random.normal(0.15, 0.08, size=(4000, 6)),
         0,
         1
     ).astype(np.float32)
 
-    input_layer = Input(shape=(6,))
-    encoded = Dense(4, activation="relu")(input_layer)
-    encoded = Dense(2, activation="relu")(encoded)
-    decoded = Dense(4, activation="relu")(encoded)
-    decoded = Dense(6, activation="sigmoid")(decoded)
-
-    autoencoder = Model(input_layer, decoded)
-    autoencoder.compile(optimizer="adam", loss="mse")
-    autoencoder.fit(
-        benign_data,
-        benign_data,
-        epochs=8,
-        batch_size=64,
-        validation_split=0.1,
-        verbose=0
+    model = IsolationForest(
+        n_estimators=100,
+        contamination=0.05,
+        random_state=42
     )
 
-    calibration_reconstruction = autoencoder.predict(
-        benign_data[:800], verbose=0
-    )
-    calibration_errors = np.mean(
-        (benign_data[:800] - calibration_reconstruction) ** 2,
-        axis=1
-    )
-    anomaly_threshold = max(
-        float(np.percentile(calibration_errors, 95)),
-        1e-8
+    model.fit(benign_data)
 
-    )
-    def calculate_anomaly_score(features):
-        """Return normalized reconstruction error between 0 and 1."""
-        features = np.asarray(
-            features, dtype=np.float32
-        ).reshape(1, -1)
+    scores = model.decision_function(benign_data)
 
-        reconstructed = autoencoder.predict(features, verbose=0)
-        error = float(np.mean((features - reconstructed) ** 2))
+    threshold = float(np.percentile(scores, 5))
+    minimum_score = float(np.min(scores))
 
-        return float(np.clip(error / anomaly_threshold, 0, 1))
+    return model, threshold, minimum_score
 
 
-    return autoencoder, anomaly_threshold
+anomaly_model, anomaly_threshold, minimum_score = load_anomaly_detector()
 
 
- 
-autoencoder, anomaly_threshold = load_autoencoder()
-print("DEBUG: Autoencoder loaded")
 def calculate_anomaly_score(features):
-    """Return normalized reconstruction error between 0 and 1."""
-    features = np.asarray(features, dtype=np.float32).reshape(1, -1)
-    reconstructed = autoencoder.predict(features, verbose=0)
-    error = float(np.mean((features - reconstructed) ** 2))
-    return float(np.clip(error / anomaly_threshold, 0, 1))
+
+    features = np.asarray(
+        features, dtype=np.float32
+    ).reshape(1, -1)
+
+    score = float(anomaly_model.decision_function(features)[0])
+
+    denominator = max(anomaly_threshold - minimum_score, 1e-8)
+
+    anomaly_score = (
+        anomaly_threshold - score
+    ) / denominator
+
+    return float(np.clip(anomaly_score, 0, 1))
 
 
 # 9. Feature preparation and threat scoring
